@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#126b45"><title>Local Bazaar</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--green:#126b45;--bg:#f5f7f5;--ink:#18231d;--muted:#65736a}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial;background:var(--bg);color:var(--ink)}
+header{background:var(--green);color:white;padding:18px 16px;position:sticky;top:0;z-index:3}
+header h1{margin:0;font-size:24px}header small{opacity:.9}
+main{max-width:900px;margin:auto;padding:16px}.panel{background:white;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 2px 12px #102b1a0d}
+nav{display:flex;gap:8px;overflow:auto;padding:10px 0}button,.tab{border:0;border-radius:10px;padding:11px 14px;background:var(--green);color:white;font-weight:650;cursor:pointer}
+button.secondary,.tab{background:#e7f1eb;color:var(--green)}button:disabled{opacity:.5}
+input,select,textarea{width:100%;padding:12px;border:1px solid #d7e0d9;border-radius:10px;margin:6px 0 12px;font:inherit;background:white}
+label{font-size:13px;font-weight:650;color:#415148}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.card{border:1px solid #e6ece7;border-radius:14px;overflow:hidden;background:white}.card img{width:100%;height:125px;object-fit:cover;background:#edf2ee}.card .pad{padding:10px}.price{font-weight:800;color:var(--green)}
+.muted{color:var(--muted);font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}
+.hidden{display:none!important}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e7f1eb;color:var(--green);font-size:12px}
+#notice:empty{display:none}#notice{position:sticky;top:0;z-index:50;padding:10px;border-radius:10px;background:#fff4d8;color:#684c00;margin:10px 0}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+</style></head>
+<body>
+<header><h1>🛍️ Local Bazaar</h1><small>Apne area ka apna bazaar</small></header>
+<main>
+<div id="notice"></div>
+<section class="panel hidden" id="authBox">
+<h2>Login / Create account</h2><button class="secondary" id="closeAuth">✕ Wapas</button><br>
+<label>Email</label><input id="email" type="email" placeholder="you@example.com">
+<label>Password</label><input id="password" type="password" placeholder="At least 6 characters">
+<label>Your name</label><input id="fullname" placeholder="Full name">
+<div class="row"><button id="signup">Sign up</button><button class="secondary" id="login">Login</button><button class="secondary" id="forgot">Password bhool gaye?</button></div>
+</section>
+<section class="panel" id="appBox">
+<div class="row"><div><b id="welcome"></b><div class="muted" id="roleLine"></div></div><button class="secondary hidden" id="logout">Logout</button></div>
+<nav id="tabs">
+<button class="tab" data-view="browse">Browse</button><button class="tab" data-view="sell">My Shop</button><button class="tab" data-view="orders">Orders</button><button class="tab" data-view="admin">Admin</button>
+</nav>
+<div id="browseView">
+<h2>Explore Local Bazaar</h2>
+<div class="grid" id="sections">
+<button data-section="shopping">🛍️ Shopping</button><button data-section="food">🍔 Food</button><button data-section="grocery">🥦 Grocery</button><button data-section="medical">💊 Medical</button><button data-section="electronics">🔌 Electronics</button><button data-section="services">🧰 Services</button>
+</div>
+<label>Aapka Pincode (aapke paas ki dukaanein dekhne ke liye)</label><input id="myPin" inputmode="numeric" maxlength="6" placeholder="6 digit pincode"><label>Search products</label><input id="search" placeholder="Search item or shop...">
+<div class="row"><select id="sectionFilter"><option value="">All sections</option><option value="shopping">Shopping</option><option value="food">Food</option><option value="grocery">Grocery</option><option value="medical">Medical</option><option value="electronics">Electronics</option><option value="services">Services</option></select><button id="refresh" class="secondary">Refresh</button></div>
+<div class="panel"><b>Service chahiye?</b><select id="needKind"><option value="plumber">Plumber</option><option value="electrician">Electrician</option><option value="carpenter">Carpenter</option></select><button id="askService">Paas wale ko request bhejein</button></div><div class="grid" id="products"></div>
+</div>
+<div id="sellView" class="hidden">
+<h2>Seller registration</h2><p class="muted">Shop submit karne ke baad Admin approval zaroori hai.</p>
+<label>Shop name</label><input id="shopName" placeholder="Your shop name">
+<label>Shop type</label><select id="shopType"><option value="shopping">Shopping</option><option value="food">Food</option><option value="grocery">Grocery</option><option value="medical">Medical</option><option value="electronics">Electronics</option><option value="services">Services</option></select>
+<label>Service (sirf Services type ke liye)</label><select id="serviceKind"><option value="">—</option><option value="plumber">Plumber</option><option value="electrician">Electrician</option><option value="carpenter">Carpenter</option></select><label>Phone</label><input id="shopPhone" placeholder="Contact number">
+<label>City / Sheher</label><input id="shopCity" placeholder="e.g. Delhi"><label>Pincode</label><input id="shopPin" inputmode="numeric" maxlength="6" placeholder="6 digit pincode"><label>Address</label><textarea id="shopAddress" placeholder="Shop address"></textarea>
+<button id="createShop">Submit shop for approval</button><div id="myShops"></div>
+<hr><h3>Add product / menu item</h3>
+<label>Your approved shop</label><select id="productShop"></select>
+<label>Product name</label><input id="productName" placeholder="Item name">
+<label>Price (₹)</label><input id="productPrice" type="number" min="0" step=".01">
+<label>Category</label><input id="productCategory" placeholder="e.g. Vegetables, Burger">
+<label>Image URL (optional)</label><input id="productImage" placeholder="https://...">
+<label>Description</label><textarea id="productDescription"></textarea>
+<label>Stock / quantity</label><input id="productStock" type="number" min="0" value="10">
+<button id="addProduct">Publish product</button>
+</div>
+<div id="ordersView" class="hidden"><h2>My Orders</h2><div id="orderList"></div><h2>Service requests</h2><div id="requestList"></div></div>
+<div id="adminView" class="hidden"><h2>Admin approval</h2><p class="muted">Only admin accounts can see/manage pending shops.</p><div id="pendingShops"></div></div>
+</section>
+</main><footer>Local Bazaar · Local buying and selling</footer>
+<script>
+const SUPABASE_URL = "https://egfxlkkoyshubuqhwttv.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_hWo-ToG2d9sk7G20Li3rQA_RJOuNKvt";
+let db=null,user=null,profile=null,shops=[],pending=null;
+const $=id=>document.getElementById(id);
+function note(t){$('notice').textContent=t}
+function fe(m){m=String(m||'');return /rate limit/i.test(m)?'Email limit poori ho gayi. Thodi der baad try karein, ya Supabase mein Confirm email off karein.':/invalid login/i.test(m)?'Email ya password galat hai, ya email abhi verify nahi hui.':/already registered/i.test(m)?'Ye email pehle se registered hai. Login karein.':m}
+function ready(){return !SUPABASE_URL.startsWith("PASTE_") && !SUPABASE_ANON_KEY.startsWith("PASTE_")}
+if(ready()) db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+else note("Setup required: README ke mutabik Supabase URL aur anon/public key index.html mein paste karein. Service role key kabhi paste na karein.");
+$('forgot').onclick=async()=>{if(!ready())return note('Pehle Supabase config set karein.');const email=$('email').value.trim();if(!email)return note('Pehle email likhein.');const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});note(error?error.message:'Agar account hai to reset link email par aayega.');};
+if(db)db.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY')setTimeout(async()=>{const p=prompt('Naya password (kam se kam 6 characters)');if(!p)return;const {error}=await db.auth.updateUser({password:p});note(error?error.message:'Password badal gaya.');},0);});
+$('signup').onclick=async()=>{if(!ready())return note("Pehle Supabase config set karein.");note('Please wait...');const {data,error}=await db.auth.signUp({email:$('email').value,password:$('password').value,options:{data:{full_name:$('fullname').value}}});if(error)return note(fe(error.message));note("Account created. Email confirmation enabled ho to inbox verify karein, phir login karein.");};
+$('login').onclick=async()=>{if(!ready())return note("Pehle Supabase config set karein.");note('Please wait...');const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return note(fe(error.message));note('');await loadUser();if(pending&&user){const id=pending;pending=null;await buy(id);}};
+$('logout').onclick=async()=>{await db.auth.signOut();location.reload();};
+function askLogin(t){note(t);$('authBox').classList.remove('hidden');$('authBox').scrollIntoView();}
+$('closeAuth').onclick=()=>{pending=null;$('authBox').classList.add('hidden');};
+async function loadUser(){const {data:{user:u}}=await db.auth.getUser();user=u;if(!user)return;let {data:p,error}=await db.from('profiles').select('*').eq('id',user.id).single();if(error)return note(error.message);profile=p;$('authBox').classList.add('hidden');$('logout').classList.remove('hidden');$('appBox').classList.remove('hidden');$('welcome').textContent='Hello, '+(p.full_name||user.email);$('roleLine').textContent='Account: '+p.role;await loadProducts();await loadShops();await loadOrders();if(p.role==='admin')await loadPending();note('Welcome to Local Bazaar.');}
+async function loadProducts(){let q=db.from('products').select('*,shops(name,shop_type,area,city,pincode,approval_status)').eq('is_available',true).order('created_at',{ascending:false});let sec=$('sectionFilter').value,term=$('search').value.trim();if(sec)q=q.eq('shops.shop_type',sec);const {data,error}=await q;if(error)return note(error.message);const pin=$('myPin').value.trim();const okPin=/^[1-9][0-9]{5}$/.test(pin);let rows=(data||[]).filter(x=>x.shops?.approval_status==='approved'&&(!term||(x.name+' '+x.shops.name).toLowerCase().includes(term.toLowerCase())));
+if(okPin){const near=s=>s.pincode===pin?0:(s.pincode&&s.pincode.slice(0,3)===pin.slice(0,3)?1:(s.pincode&&s.pincode.slice(0,2)===pin.slice(0,2)?2:9));rows=rows.filter(x=>near(x.shops)<9).sort((a,b)=>near(a.shops)-near(b.shops));}else rows=[];
+if(!okPin){$('products').innerHTML='<p class="muted">Apna 6 digit pincode likhein, aapke paas ki dukaanein yahan dikhengi.</p>';return;}$('products').innerHTML=rows.map(p=>`<article class="card"><img src="${safe(p.image_url||'')}" onerror="this.style.display='none'"><div class="pad"><b>${esc(p.name)}</b><div class="price">₹${Number(p.price).toFixed(2)}</div><div class="muted">${esc(p.shops.name)} · ${esc(p.shops.area||'Local')}</div><div class="muted">${esc(p.category||'')}</div><button style="width:100%;margin-top:8px" onclick="buy('${p.id}')">Order</button></div></article>`).join('')||'<p class="muted">No products found. Seller listings appear after shop approval.</p>';}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function safe(s){return /^https:\/\//i.test(s||'')?esc(s):''}
+$('refresh').onclick=loadProducts;$('myPin').oninput=()=>{localStorage.setItem('lbPin',$('myPin').value);loadProducts();};$('myPin').value=localStorage.getItem('lbPin')||'';$('search').oninput=loadProducts;$('sectionFilter').onchange=loadProducts;
+document.querySelectorAll('[data-section]').forEach(b=>b.onclick=()=>{$('sectionFilter').value=b.dataset.section;loadProducts();});
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{if(!user&&b.dataset.view!=='browse'){pending=null;return askLogin('Pehle login karein.');}['browse','sell','orders','admin'].forEach(v=>$(v+'View').classList.toggle('hidden',v!==b.dataset.view));});
+async function loadShops(){const {data,error}=await db.from('shops').select('id,owner_id,name,shop_type,address,city,pincode,approval_status,created_at').eq('owner_id',user.id).order('created_at',{ascending:false});if(error)return note(error.message);shops=data||[];$('myShops').innerHTML=shops.map(s=>`<p>${esc(s.name)} — <span class="pill">${esc(s.approval_status)}</span></p>`).join('')||'<p class="muted">No shop registered yet.</p>';$('productShop').innerHTML=shops.filter(s=>s.approval_status==='approved').map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');}
+$('createShop').onclick=async()=>{const payload={owner_id:user.id,name:$('shopName').value.trim(),shop_type:$('shopType').value,phone:$('shopPhone').value.trim(),address:$('shopAddress').value.trim(),city:$('shopCity').value.trim(),pincode:$('shopPin').value.trim(),area:$('shopCity').value.trim(),service_kind:$('shopType').value==='services'?$('serviceKind').value:'',approval_status:'pending',delivery_by:'seller',pickup_available:true};if(!payload.name||!payload.address)return note('Shop name aur address required hain.');if(!payload.city||!/^[1-9][0-9]{5}$/.test(payload.pincode))return note('Sheher aur 6 digit pincode zaroori hain.');const {error}=await db.from('shops').insert(payload);if(error)return note(error.message);note('Shop approval ke liye submit ho gayi.');await loadShops();};
+$('addProduct').onclick=async()=>{let payload={shop_id:$('productShop').value,name:$('productName').value.trim(),price:Number($('productPrice').value),category:$('productCategory').value.trim()||'Other',image_url:$('productImage').value.trim()||null,description:$('productDescription').value.trim(),stock:Number($('productStock').value||0)};if(!payload.shop_id||!payload.name||!Number.isFinite(payload.price)||payload.price<0)return note('Approved shop, product name aur valid price zaroori hain.');const {error}=await db.from('products').insert(payload);if(error)return note(error.message);note('Product published.');await loadProducts();};
+window.buy=async(id)=>{if(!user){pending=id;return askLogin('Order karne ke liye login karein.');}const method=(prompt('Payment method: cash ya upi','cash')||'').trim().toLowerCase();if(!['cash','upi'].includes(method))return;const fulfillment=(prompt('Fulfillment: delivery ya pickup','delivery')||'').trim().toLowerCase();if(!['delivery','pickup'].includes(fulfillment))return;const phone=(prompt('Your contact phone number')||'').trim();const address=fulfillment==='delivery'?(prompt('Delivery address')||'').trim():'';if(!phone||(fulfillment==='delivery'&&!address))return note('Phone aur delivery address required.');const {data,error}=await db.rpc('place_order',{p_product_id:id,p_quantity:1,p_fulfillment:fulfillment,p_payment_method:method,p_phone:phone,p_address:address});if(error)return note(error.message);note('Order placed: '+data+'. Seller will contact you.');await loadOrders();};
+$('askService').onclick=async()=>{if(!user)return askLogin('Request bhejne ke liye login karein, phir button dobara dabayein.');const pin=$('myPin').value.trim();if(!/^[1-9][0-9]{5}$/.test(pin))return note('Pehle apna pincode likhein.');const phone=(prompt('Aapka phone number')||'').trim();const address=(prompt('Aapka address')||'').trim();if(!phone||!address)return;const {data,error}=await db.rpc('create_service_request',{p_kind:$('needKind').value,p_pincode:pin,p_phone:phone,p_address:address});if(error)return note(error.message);note('Request bhej di: '+data);await loadOrders();};
+let seenNew=new Set();
+async function loadRequests(){if(!user)return;const {data,error}=await db.rpc('my_service_requests');if(error)return;const fresh=(data||[]).filter(q=>q.is_provider&&q.status==='pending'&&!seenNew.has(q.id));if(fresh.length){fresh.forEach(q=>seenNew.add(q.id));note('🔔 Nayi service request aayi hai. Orders tab dekhein.');if(navigator.vibrate)navigator.vibrate(300);}
+$('requestList').innerHTML=(data||[]).map(q=>`<div class="panel"><b>${esc(q.kind)}</b> · ${esc(q.shop_name)} <span class="pill">${esc(q.status)}</span><p class="muted">${esc(q.pincode)}${q.contact?' · '+esc(q.contact):''}${q.address?' · '+esc(q.address):''}</p>${q.is_provider&&q.status==='pending'?`<button onclick="respond('${q.id}',true)">Accept</button> <button class="secondary" onclick="respond('${q.id}',false)">Reject</button>`:''}</div>`).join('')||'<p class="muted">No requests yet.</p>';}
+window.respond=async(id,ok)=>{const {error}=await db.rpc('respond_service_request',{p_id:id,p_accept:ok});if(error)return note(error.message);await loadRequests();};
+setInterval(loadRequests,30000);
+async function loadOrders(){loadRequests();const {data,error}=await db.from('orders').select('*,shops(name)').order('created_at',{ascending:false});if(error)return;let mine=(data||[]).filter(o=>o.customer_id===user.id||shops.some(s=>s.id===o.shop_id));$('orderList').innerHTML=mine.map(o=>`<div class="panel"><b>${esc(o.order_number)}</b> · ${esc(o.shops?.name||'Shop')}<p class="muted">${esc(o.status)} · ${esc(o.fulfillment)} · ${esc(o.payment_method)} · ₹${o.subtotal}</p></div>`).join('')||'<p class="muted">No orders yet.</p>';}
+async function loadPending(){const {data,error}=await db.from('shops').select('id,owner_id,name,shop_type,address,city,pincode,approval_status,created_at').eq('approval_status','pending');if(error)return note(error.message);$('pendingShops').innerHTML=(data||[]).map(s=>`<div class="panel"><b>${esc(s.name)}</b><p>${esc(s.shop_type)} · ${esc(s.address)}</p><button onclick="approve('${s.id}','approved')">Approve</button> <button class="secondary" onclick="approve('${s.id}','rejected')">Reject</button></div>`).join('')||'<p class="muted">No pending shops.</p>';}
+window.approve=async(id,status)=>{const {error}=await db.from('shops').update({approval_status:status}).eq('id',id);if(error)return note(error.message);note('Shop status updated.');await loadPending();};
+if(ready())db.auth.getSession().then(({data})=>{if(data.session)loadUser();else loadProducts();});
+</script><details class="panel" id="privacy"><summary>Privacy Policy</summary>
+<p><b>Hum kya data lete hain:</b> naam, email, password (login system ise surakshit form mein rakhta hai), order ke liye phone number aur delivery address, order ki jaankari; dukaandar se dukaan aur product ki jaankari.</p>
+<p><b>Kyun:</b> account chalane, order pura karne, dukaan verify karne aur fraud rokne ke liye.</p>
+<p><b>Kaun dekh sakta hai:</b> order ki jaankari aap, sambandhit dukaandar aur app admin. Approved dukaan ki jaankari sabko dikhti hai, phone number nahi. Service request accept hone par aapka phone aur address provider ko, aur provider ka number aapko dikhta hai.</p>
+<p><b>Storage:</b> data Supabase (hamari database service) par rehta hai. Login yaad rakhne ke liye browser storage use hota hai. Hum aapka data bechte nahi.</p>
+<p><b>Aapke adhikar:</b> apna data dekhne, sudharne, hatane ya sahmati wapas lene ke liye, ya shikayat ke liye, likhein: <b>ayushrajput05678@gmail.com</b>. Kanoon ke mutabik kuch order records rakhne pad sakte hain.</p>
+<p class="muted">Last updated: 11 December 2026</p></details>
+</body></html>
